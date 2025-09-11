@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Box,
   Button,
@@ -215,11 +215,133 @@ const SearchDialog = ({ searchInfo, onClose }: Props) => {
     [lectures],
   );
 
-  const changeSearchOption = (field: keyof SearchOption, value: SearchOption[typeof field]) => {
-    setPage(1);
-    setSearchOptions({ ...searchOptions, [field]: value });
-    loaderWrapperRef.current?.scrollTo(0, 0);
-  };
+  const changeSearchOption = useCallback(
+    (field: keyof SearchOption, value: SearchOption[typeof field]) => {
+      setPage(1);
+      setSearchOptions((prev) => ({ ...prev, [field]: value }));
+      loaderWrapperRef.current?.scrollTo(0, 0);
+    },
+    [],
+  );
+
+  const handleGradesChange = useAutoCallback((value: (string | number)[]) =>
+    changeSearchOption("grades", value.map(Number)),
+  );
+  const handleDaysChange = useAutoCallback((value: (string | number)[]) =>
+    changeSearchOption("days", value as string[]),
+  );
+  const handleTimesChange = useAutoCallback((value: (string | number)[]) =>
+    changeSearchOption("times", value.map(Number)),
+  );
+  const handleMajorsChange = useAutoCallback((value: (string | number)[]) =>
+    changeSearchOption("majors", value as string[]),
+  );
+
+  const GradeSelector = memo(
+    ({
+      selected,
+      onChange,
+    }: {
+      selected: number[];
+      onChange: (v: (string | number)[]) => void;
+    }) => (
+      <CheckboxGroup value={selected} onChange={onChange}>
+        <HStack spacing={4}>
+          {[1, 2, 3, 4].map((grade) => (
+            <Checkbox key={grade} value={grade}>
+              {grade}학년
+            </Checkbox>
+          ))}
+        </HStack>
+      </CheckboxGroup>
+    ),
+  );
+  GradeSelector.displayName = "GradeSelector";
+
+  const DaySelector = memo(
+    ({
+      selected,
+      onChange,
+    }: {
+      selected: string[];
+      onChange: (v: (string | number)[]) => void;
+    }) => (
+      <CheckboxGroup value={selected} onChange={onChange}>
+        <HStack spacing={4}>
+          {DAY_LABELS.map((day) => (
+            <Checkbox key={day} value={day}>
+              {day}
+            </Checkbox>
+          ))}
+        </HStack>
+      </CheckboxGroup>
+    ),
+  );
+  DaySelector.displayName = "DaySelector";
+
+  const TimeSelector = memo(
+    ({
+      selected,
+      onChange,
+    }: {
+      selected: number[];
+      onChange: (v: (string | number)[]) => void;
+    }) => (
+      <CheckboxGroup colorScheme="green" value={selected} onChange={onChange}>
+        <Stack
+          spacing={2}
+          overflowY="auto"
+          h="100px"
+          border="1px solid"
+          borderColor="gray.200"
+          borderRadius={5}
+          p={2}
+        >
+          {TIME_SLOTS.map(({ id, label }) => (
+            <Box key={id}>
+              <Checkbox size="sm" value={id}>
+                {id}교시({label})
+              </Checkbox>
+            </Box>
+          ))}
+        </Stack>
+      </CheckboxGroup>
+    ),
+  );
+  TimeSelector.displayName = "TimeSelector";
+
+  const MajorSelector = memo(
+    ({
+      options,
+      selected,
+      onChange,
+    }: {
+      options: string[];
+      selected: string[];
+      onChange: (v: (string | number)[]) => void;
+    }) => (
+      <CheckboxGroup colorScheme="green" value={selected} onChange={onChange}>
+        <Stack
+          spacing={2}
+          overflowY="auto"
+          h="100px"
+          border="1px solid"
+          borderColor="gray.200"
+          borderRadius={5}
+          p={2}
+        >
+          {options.map((major) => (
+            <Box key={major}>
+              <Checkbox size="sm" value={major}>
+                {major.replace(/<p>/gi, " ")}
+              </Checkbox>
+            </Box>
+          ))}
+        </Stack>
+      </CheckboxGroup>
+    ),
+  );
+  MajorSelector.displayName = "MajorSelector";
 
   const addSchedule = useAutoCallback((lecture: Lecture) => {
     if (!searchInfo) return;
@@ -316,34 +438,12 @@ const SearchDialog = ({ searchInfo, onClose }: Props) => {
             <HStack spacing={4}>
               <FormControl>
                 <FormLabel>학년</FormLabel>
-                <CheckboxGroup
-                  value={searchOptions.grades}
-                  onChange={(value) => changeSearchOption("grades", value.map(Number))}
-                >
-                  <HStack spacing={4}>
-                    {[1, 2, 3, 4].map((grade) => (
-                      <Checkbox key={grade} value={grade}>
-                        {grade}학년
-                      </Checkbox>
-                    ))}
-                  </HStack>
-                </CheckboxGroup>
+                <GradeSelector selected={searchOptions.grades} onChange={handleGradesChange} />
               </FormControl>
 
               <FormControl>
                 <FormLabel>요일</FormLabel>
-                <CheckboxGroup
-                  value={searchOptions.days}
-                  onChange={(value) => changeSearchOption("days", value as string[])}
-                >
-                  <HStack spacing={4}>
-                    {DAY_LABELS.map((day) => (
-                      <Checkbox key={day} value={day}>
-                        {day}
-                      </Checkbox>
-                    ))}
-                  </HStack>
-                </CheckboxGroup>
+                <DaySelector selected={searchOptions.days} onChange={handleDaysChange} />
               </FormControl>
             </HStack>
 
@@ -372,23 +472,7 @@ const SearchDialog = ({ searchInfo, onClose }: Props) => {
                         </Tag>
                       ))}
                   </Wrap>
-                  <Stack
-                    spacing={2}
-                    overflowY="auto"
-                    h="100px"
-                    border="1px solid"
-                    borderColor="gray.200"
-                    borderRadius={5}
-                    p={2}
-                  >
-                    {TIME_SLOTS.map(({ id, label }) => (
-                      <Box key={id}>
-                        <Checkbox key={id} size="sm" value={id}>
-                          {id}교시({label})
-                        </Checkbox>
-                      </Box>
-                    ))}
-                  </Stack>
+                  <TimeSelector selected={searchOptions.times} onChange={handleTimesChange} />
                 </CheckboxGroup>
               </FormControl>
 
@@ -414,23 +498,11 @@ const SearchDialog = ({ searchInfo, onClose }: Props) => {
                       </Tag>
                     ))}
                   </Wrap>
-                  <Stack
-                    spacing={2}
-                    overflowY="auto"
-                    h="100px"
-                    border="1px solid"
-                    borderColor="gray.200"
-                    borderRadius={5}
-                    p={2}
-                  >
-                    {allMajors.map((major) => (
-                      <Box key={major}>
-                        <Checkbox key={major} size="sm" value={major}>
-                          {major.replace(/<p>/gi, " ")}
-                        </Checkbox>
-                      </Box>
-                    ))}
-                  </Stack>
+                  <MajorSelector
+                    options={allMajors}
+                    selected={searchOptions.majors}
+                    onChange={handleMajorsChange}
+                  />
                 </CheckboxGroup>
               </FormControl>
             </HStack>
