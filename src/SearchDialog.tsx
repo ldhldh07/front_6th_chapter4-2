@@ -175,40 +175,63 @@ const SearchDialog = ({ searchInfo, onClose }: Props) => {
     times: [],
     majors: [],
   });
+  const [visibleLectures, setVisibleLectures] = useState<Lecture[]>([]);
+
+  // 시그니처 기반 의존성으로 고정하여 page 증가 시 재필터 방지
+  const queryStr = searchOptions.query ?? "";
+  const creditsVal = searchOptions.credits;
+  const gradesSig = (searchOptions.grades ?? []).join("|");
+  const daysSig = (searchOptions.days ?? []).join("|");
+  const timesSig = (searchOptions.times ?? []).join("|");
+  const majorsSig = (searchOptions.majors ?? []).join("|");
 
   const filteredLectures = useMemo(() => {
-    const { query = "", credits, grades, days, times, majors } = searchOptions;
+    const lowerQuery = queryStr.toLowerCase();
+    const gradesList = gradesSig ? gradesSig.split("|").map(Number) : [];
+    const daysList = daysSig ? daysSig.split("|") : [];
+    const timesList = timesSig ? timesSig.split("|").map(Number) : [];
+    const majorsList = majorsSig ? majorsSig.split("|") : [];
     return lectures
       .filter(
         (lecture) =>
-          lecture.title.toLowerCase().includes(query.toLowerCase()) ||
-          lecture.id.toLowerCase().includes(query.toLowerCase()),
+          lecture.title.toLowerCase().includes(lowerQuery) ||
+          lecture.id.toLowerCase().includes(lowerQuery),
       )
-      .filter((lecture) => grades.length === 0 || grades.includes(lecture.grade))
-      .filter((lecture) => majors.length === 0 || majors.includes(lecture.major))
-      .filter((lecture) => !credits || lecture.credits.startsWith(String(credits)))
+      .filter((lecture) => gradesList.length === 0 || gradesList.includes(lecture.grade))
+      .filter((lecture) => majorsList.length === 0 || majorsList.includes(lecture.major))
+      .filter((lecture) => !creditsVal || lecture.credits.startsWith(String(creditsVal)))
       .filter((lecture) => {
-        if (days.length === 0) return true;
+        if (daysList.length === 0) return true;
         const schedules = lecture.schedule ? getParsedSchedule(lecture.schedule) : [];
-        return schedules.some((s) => days.includes(s.day));
+        return schedules.some((s) => daysList.includes(s.day));
       })
       .filter((lecture) => {
-        if (times.length === 0) return true;
+        if (timesList.length === 0) return true;
         const schedules = lecture.schedule ? getParsedSchedule(lecture.schedule) : [];
-        return schedules.some((s) => s.range.some((time) => times.includes(time)));
+        return schedules.some((s) => s.range.some((time) => timesList.includes(time)));
       });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lectures, searchOptions]);
+  }, [lectures, queryStr, creditsVal, gradesSig, daysSig, timesSig, majorsSig]);
 
   const lastPage = useMemo(
     () => Math.ceil(filteredLectures.length / PAGE_SIZE),
     [filteredLectures.length],
   );
 
-  const visibleLectures = useMemo(
-    () => filteredLectures.slice(0, page * PAGE_SIZE),
-    [filteredLectures, page],
-  );
+  // 옵션 변경 시 첫 페이지로 리셋
+  useEffect(() => {
+    setVisibleLectures(filteredLectures.slice(0, PAGE_SIZE));
+  }, [filteredLectures]);
+
+  // page 증가 시 append-only 누적
+  useEffect(() => {
+    if (page <= 1) return;
+    setVisibleLectures((prev) => {
+      const nextEnd = page * PAGE_SIZE;
+      const nextChunk = filteredLectures.slice(prev.length, nextEnd);
+      if (nextChunk.length === 0) return prev;
+      return [...prev, ...nextChunk];
+    });
+  }, [page, filteredLectures]);
 
   const allMajors = useMemo(
     () => [...new Set(lectures.map((lecture) => lecture.major))],
