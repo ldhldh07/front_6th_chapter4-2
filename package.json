@@ -9,6 +9,8 @@
     "test:ui": "vitest --ui",
     "test:coverage": "vitest run --coverage",
     "build": "tsc -b && vite build",
+    "build:gh": "tsc -b && vite build --base=./",
+    "deploy": "pnpm run build:gh && cp -f dist/index.html dist/404.html && gh-pages -d dist -t",
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
@@ -45,6 +47,7 @@
     "tsx": "^4.17.0",
     "typescript": "^5.4.5",
     "vite": "npm:rolldown-vite@latest",
+    "gh-pages": "latest",
     "vitest": "latest"
   }
 }
