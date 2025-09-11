@@ -45,24 +45,29 @@ export default function ScheduleDndProvider({ children }: PropsWithChildren) {
   const handleDragEnd = useAutoCallback((event: any) => {
     const { active, delta } = event;
     const { x, y } = delta;
-    const [tableId, index] = active.id.split(":");
+    const [tableId, index] = String(active?.id ?? "").split(":");
+
+    const moveDayIndex = Math.trunc(x / CellSize.WIDTH);
+    const moveTimeIndex = Math.trunc(y / CellSize.HEIGHT);
+    if (moveDayIndex === 0 && moveTimeIndex === 0) return;
 
     setSchedulesMap((prev) => {
-      const schedule = prev[tableId][index];
-      const nowDayIndex = DAY_LABELS.indexOf(schedule.day as (typeof DAY_LABELS)[number]);
-      const moveDayIndex = Math.floor(x / 80);
-      const moveTimeIndex = Math.floor(y / 30);
+      const list = prev[tableId];
+      const idx = Number(index);
+      const current = list?.[idx];
+      if (!current) return prev;
 
-      const newSchedules = prev[tableId].map((targetSchedule, targetIndex) => {
-        if (targetIndex !== Number(index)) {
-          return targetSchedule;
-        }
-        return {
-          ...targetSchedule,
-          day: DAY_LABELS[nowDayIndex + moveDayIndex],
-          range: targetSchedule.range.map((time) => time + moveTimeIndex),
-        };
-      });
+      const nowDayIndex = DAY_LABELS.indexOf(current.day as (typeof DAY_LABELS)[number]);
+
+      const newSchedules = list.map((targetSchedule, targetIndex) =>
+        targetIndex === idx
+          ? {
+              ...targetSchedule,
+              day: DAY_LABELS[nowDayIndex + moveDayIndex],
+              range: targetSchedule.range.map((time) => time + moveTimeIndex),
+            }
+          : targetSchedule,
+      );
 
       return {
         ...prev,
